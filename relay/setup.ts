@@ -114,8 +114,11 @@ export function prepareLegacyContainer(name: string, expectedMounts: string[], e
     return ip
 }
 export function refreshTls() {
+    const source = process.env.MAIL_TLS_SOURCE
     for (const filename of ['fullchain.pem', 'privkey.pem']) {
-        const value = execFileSync('docker', ['exec', 'openresty', 'cat', `/etc/letsencrypt/live/hanasand.com/${filename}`], { encoding: 'utf8' })
+        const value = source
+            ? readFileSync(path.join(source, filename), 'utf8')
+            : execFileSync('docker', ['exec', 'openresty', 'cat', `/etc/letsencrypt/live/hanasand.com/${filename}`], { encoding: 'utf8' })
         writeSecret(path.join(ROOT, 'tls', filename), value)
     }
 }

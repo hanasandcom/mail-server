@@ -73,6 +73,13 @@ The script defaults to `/home/hanasand/stalwart/data` for user `hanasand` and
 Compose project is `hanasand-mail-stalwart`; the primary service is `stalwart` and
 the existing container name is `hanasand_mail`.
 
+`scripts/setup-stalwart-mail.sh` also applies and verifies the statistical spam
+classifier settings through Stalwart's 0.15 settings API: FTRL-FH, a 12-hour
+training interval, and minimums of 100 spam and 100 ham samples. The spam filter
+is enabled. Moving a message into Junk reports spam; moving a legitimate message
+out of Junk reports ham. Training waits until both sample minimums are met so a
+handful of reports cannot produce an unreliable model.
+
 ## Deploy and operate relays
 
 Use the [relay runbook](relay/README.md) for the supported sequence. It covers the

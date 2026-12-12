@@ -72,6 +72,18 @@ ensure_principal() {
     echo "Created principal ${type}:${name}."
 }
 
+ensure_spam_classifier() {
+    local settings verified
+    settings="$(jq -nc '[{type:"insert",assert_empty:false,values:[["spam-filter.enable","true"],["spam-filter.classifier.model","ftrl-fh"],["spam-filter.classifier.training.frequency","12h"],["spam-filter.classifier.samples.min-spam","100"],["spam-filter.classifier.samples.min-ham","100"]]}]')"
+    api POST '/api/settings' "$settings" >/dev/null
+    verified="$(api GET '/api/settings/list?prefix=spam-filter.classifier.' | jq -e '.data.items.model == "ftrl-fh" and .data.items["training.frequency"] == "12h" and .data.items["samples.min-spam"] == "100" and .data.items["samples.min-ham"] == "100"')"
+    [ "$verified" = true ] || {
+        echo "Stalwart spam classifier settings could not be verified." >&2
+        exit 1
+    }
+    echo "Enabled the FTRL-FH spam classifier with 12-hour training and 100 spam/100 ham minimums."
+}
+
 mkdir -p "${STALWART_VOLUME_DIR}"
 wait_for_http
 
@@ -115,6 +127,7 @@ fi
 
 ensure_principal "${MAIL_DOMAIN}" "domain" "$(jq -nc --arg name "${MAIL_DOMAIN}" '{type:"domain",quota:0,name:$name,description:"Hanasand mail domain",secrets:[],emails:[],urls:[],memberOf:[],roles:[],lists:[],members:[],enabledPermissions:[],disabledPermissions:[],externalMembers:[]}')"
 ensure_principal "${MAIL_ACCOUNT}" "individual" "$(jq -nc --arg name "${MAIL_ACCOUNT}" --arg email "${MAIL_ADDRESS}" --arg secret "${MAIL_ACCOUNT_PASSWORD}" '{type:"individual",quota:0,name:$name,description:"Primary Hanasand mailbox",secrets:[$secret],emails:[$email],urls:[],memberOf:[],roles:["user"],lists:[],members:[],enabledPermissions:[],disabledPermissions:[],externalMembers:[]}')"
+ensure_spam_classifier
 
 api POST '/api/dkim' "$(jq -nc --arg domain "${MAIL_DOMAIN}" '{id:null,algorithm:"Ed25519",domain:$domain,selector:null}')" >/dev/null || true
 

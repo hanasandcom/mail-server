@@ -63,8 +63,19 @@ export async function api(base: string, username: string, password: string, endp
     return data
 }
 export async function ensurePrincipal(base: string, admin: any, principal: any) {
-    if (!(await api(base, admin.user, admin.secret, `/principal/${principal.name}`)).data)
+    if (!(await api(base, admin.user, admin.secret, `/principal/${encodeURIComponent(principal.name)}`)).data) {
         await api(base, admin.user, admin.secret, '/principal', principal)
+        return
+    }
+
+    // Credentials are stored separately from the principal. Reconcile the
+    // existing account too, or password rotation leaves relays using an old
+    // SMTP secret even after the health config has been refreshed.
+    if (principal.type === 'individual' && Array.isArray(principal.secrets)) {
+        await api(base, admin.user, admin.secret, `/principal/${encodeURIComponent(principal.name)}`, [
+            { action: 'set', field: 'secrets', value: principal.secrets },
+        ], 'PATCH')
+    }
 }
 export function hasApiErrors(result: any) {
     const errors = result?.data?.errors

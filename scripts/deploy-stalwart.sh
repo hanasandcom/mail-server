@@ -39,6 +39,6 @@ until [ "$(docker inspect -f '{{.State.Health.Status}}' hanasand_mail 2>/dev/nul
     if [ "$attempt" -ge 30 ]; then docker logs --tail 100 hanasand_mail >&2; exit 1; fi
     sleep 2
 done
-curl --fail --silent --show-error --max-time 5 http://127.0.0.1:10081/healthz/live >/dev/null
+curl --fail --silent --show-error --max-time 5 http://127.0.0.1:3181/healthz/live >/dev/null
 printf 'Stalwart deployed from mail-server revision %s; persistent state remains at %s.\n' \
     "$(git -C "$root" rev-parse HEAD)" "$HANASAND_STALWART_STATE_DIR"

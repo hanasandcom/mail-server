@@ -100,7 +100,7 @@ Check the Stalwart container and local health endpoint on the host:
 
 ```sh
 docker compose --project-name hanasand-mail-stalwart -f compose.stalwart.yml ps
-curl --fail --show-error http://127.0.0.1:10081/healthz/live
+curl --fail --show-error http://127.0.0.1:3181/healthz/live
 ```
 
 For relay changes, verify both public relay health routes against both gateway IPs,

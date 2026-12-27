@@ -147,7 +147,7 @@ export function installCertificateRefresh(revision: string) {
 }
 export async function activateInspur() {
     const admin = mailAdmin()
-    const call = (endpoint: string, body?: unknown) => api('http://127.0.0.1:8081', admin.user, admin.secret, endpoint, body)
+    const call = (endpoint: string, body?: unknown) => api('http://127.0.0.1:10081', admin.user, admin.secret, endpoint, body)
     const response = await fetch('http://127.0.0.1:19261/health', { signal: AbortSignal.timeout(5000) })
     if (!response.ok && response.status !== 503) throw new Error(`Relay health failed: HTTP ${response.status}`)
     const health = await response.json() as any
@@ -196,7 +196,7 @@ export async function setupOvh(image: string) {
 }
 
 export async function setupInspur(image: string, apiContainer: string) {
-    const saved = credentials(), relay = readJson(path.join(ROOT, 'ovh-credentials.json')), admin = mailAdmin(), base = 'http://127.0.0.1:8081'
+    const saved = credentials(), relay = readJson(path.join(ROOT, 'ovh-credentials.json')), admin = mailAdmin(), base = 'http://127.0.0.1:10081'
     await ensurePrincipal(base, admin, { type: 'individual', name: 'relay-health', secrets: [saved.health], roles: [], enabledPermissions: ['authenticate', 'message-queue-list', 'message-queue-get'] })
     await api(base, 'relay-health', saved.health, '/queue/messages?limit=1')
     const javascript = 'import {systemSenderAccess} from "./src/utils/mail/system.ts";console.log(JSON.stringify(systemSenderAccess()));process.exit(0);'
@@ -218,7 +218,7 @@ export async function configureGateway(site: 'ovh' | 'inspur') {
         const admin = mailAdmin()
         const info = JSON.parse(execFileSync('docker', ['inspect', 'hanasand-mail-relay-inspur'], { encoding: 'utf8' }))[0]
         const address = info.NetworkSettings.Networks.hanasand_hanasandnet.IPAddress
-        await api('http://127.0.0.1:8081', admin.user, admin.secret, '/settings', [{ type: 'insert', assert_empty: false, prefix: null, values: [['server.listener.smtp.proxy.trusted-networks', `${address}/32`]] }])
+        await api('http://127.0.0.1:10081', admin.user, admin.secret, '/settings', [{ type: 'insert', assert_empty: false, prefix: null, values: [['server.listener.smtp.proxy.trusted-networks', `${address}/32`]] }])
         run(['docker', 'restart', 'hanasand_mail'], { ignore: true })
         console.log('Incoming SMTP trusts PROXY headers only from the private connector.')
         return

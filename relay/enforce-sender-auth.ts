@@ -4,7 +4,7 @@ import { api, mailAdmin } from './setup.ts'
 import { isDeepStrictEqual } from 'node:util'
 
 export async function enforceSenderAuth(admin = mailAdmin(), call = (endpoint: string, body?: unknown) =>
-    api('http://127.0.0.1:8081', admin.user, admin.secret, endpoint, body)) {
+    api('http://127.0.0.1:10081', admin.user, admin.secret, endpoint, body)) {
     const prefix = 'auth.dmarc.verify'
     const old = (await call(`/settings/keys?keys=${prefix}&prefixes=${prefix}`)).data
     const values = {

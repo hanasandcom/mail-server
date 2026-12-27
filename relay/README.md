@@ -15,7 +15,7 @@ protocol preserves the sender IP for spam checks and rate limits.
 
 | Host | Container | Local health | Public readiness API |
 | --- | --- | --- | --- |
-| Inspur | `hanasand-mail-relay-inspur` | `127.0.0.1:19261/health` | `https://api.hanasand.com/api/mail-relay/inspur/health` |
+| Inspur | `hanasand-mail-relay-inspur` | `127.0.0.1:6001/health` | `https://api.hanasand.com/api/mail-relay/inspur/health` |
 | OVH | `hanasand-mail-relay-ovh`, `hanasand-mail-relay-ovh-health` | `127.0.0.1:19262/health` | `https://api.hanasand.com/api/mail-relay/ovh/health` |
 
 Public readiness routes are served by the gateways. They do not depend on the Hanasand

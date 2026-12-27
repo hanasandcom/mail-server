@@ -110,7 +110,7 @@ services:
       - ${HANASAND_MAIL_RELAY_ROOT:-/home/hanasand/stalwart/mail-relay-state}/health:/run/config:ro
       - ${HANASAND_MAIL_RELAY_ROOT:-/home/hanasand/stalwart/mail-relay-state}/ssh:/run/ssh:ro
     ports:
-      - "127.0.0.1:19261:8080"
+      - "127.0.0.1:6001:8080"
     networks:
       hanasandnet:
         aliases: [mail-relay-inspur, smtp-relay.hanasand.com]

@@ -148,7 +148,7 @@ export function installCertificateRefresh(revision: string) {
 export async function activateInspur() {
     const admin = mailAdmin()
     const call = (endpoint: string, body?: unknown) => api('http://127.0.0.1:10081', admin.user, admin.secret, endpoint, body)
-    const response = await fetch('http://127.0.0.1:19261/health', { signal: AbortSignal.timeout(5000) })
+    const response = await fetch('http://127.0.0.1:6001/health', { signal: AbortSignal.timeout(5000) })
     if (!response.ok && response.status !== 503) throw new Error(`Relay health failed: HTTP ${response.status}`)
     const health = await response.json() as any
     if (!['smtpAuthentication', 'relayAuthentication', 'tunnel'].every(key => health.checks?.[key]))

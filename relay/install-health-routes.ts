@@ -4,7 +4,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync, rmSyn
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 
-export const SITES = { inspur: ['128.39.142.218', 19261], ovh: ['192.99.32.185', 19262] } as const
+export const SITES = { inspur: ['128.39.142.218', 6001], ovh: ['192.99.32.185', 19262] } as const
 export const INCLUDE = '    include snippets/mail-relay-health.conf;'
 type Site = keyof typeof SITES
 export function routes(site: Site, revision: string) {

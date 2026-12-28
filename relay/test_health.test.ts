@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { createServer } from 'node:net'
 import { Duplex } from 'node:stream'
-import { SmtpConnection, incomingProbe, openSmtp, publicState, queueProbe, snapshot, smtpProbe } from './health.ts'
+import { deliverySummary, SmtpConnection, incomingProbe, openSmtp, publicState, queueProbe, snapshot, smtpProbe } from './health.ts'
 
 function fakeSmtp(options: { anonymousAccepted?: boolean; noTls?: boolean } = {}) {
     const commands: string[] = []
@@ -136,4 +136,10 @@ describe('mail relay readiness', () => {
             await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()))
         }
     })
+})
+
+test('private delivery summary limits output to timestamps and known states', () => {
+    const last = { at: 123, status: 'S3150' }
+    expect(deliverySummary({ checked: 1, last: { ...last, recipient: 'hidden' }, raw: 'hidden' })).toEqual({ checked: 1, last })
+    expect(() => deliverySummary({ checked: 1, last: { at: 123, status: 'unknown' } })).toThrow()
 })

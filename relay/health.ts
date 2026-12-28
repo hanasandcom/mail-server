@@ -244,10 +244,28 @@ export async function poll(config: any, update = (value: any) => { STATE = value
     } finally { tunnel?.kill('SIGTERM') }
 }
 
+// Private tunnel only. Never include log lines, recipient data or sender metadata.
+export function deliverySummary(value: any) {
+    if (!Number.isSafeInteger(value?.checked)) throw new Error('Missing timestamp')
+    const last = value.last
+    if (last !== null && (!Number.isSafeInteger(last?.at) || !['S3150', 'accepted', 'rejected'].includes(last.status))) {
+        throw new Error('Invalid delivery outcome')
+    }
+    return { checked: value.checked, last: last && { at: last.at, status: last.status } }
+}
+
 if (import.meta.main) {
     const config = JSON.parse(await readFile('/run/config/health.json', 'utf8'))
     void poll(config)
-    Bun.serve({ hostname: '0.0.0.0', port: 8080, fetch(request) {
+    Bun.serve({ hostname: '0.0.0.0', port: 8080, async fetch(request) {
+        if (config.site === 'ovh' && new URL(request.url).pathname === '/system-delivery') {
+            try {
+                const value = JSON.parse(await readFile('/run/config/system-delivery.json', 'utf8'))
+                return Response.json(deliverySummary(value), { headers: { 'Cache-Control': 'no-store' } })
+            } catch {
+                return new Response('Delivery data unavailable', { status: 503 })
+            }
+        }
         if (new URL(request.url).pathname !== '/health') return new Response('Not found', { status: 404 })
         const state = publicState(STATE)
         return Response.json(state, { status: state.ok ? 200 : 503, headers: { 'Cache-Control': 'no-store' } })

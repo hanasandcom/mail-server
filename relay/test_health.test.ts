@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { createServer } from 'node:net'
-import { incomingProbe, openSmtp, publicState, queueProbe, snapshot, smtpProbe } from './health.ts'
+import { Duplex } from 'node:stream'
+import { SmtpConnection, incomingProbe, openSmtp, publicState, queueProbe, snapshot, smtpProbe } from './health.ts'
 
 function fakeSmtp(options: { anonymousAccepted?: boolean; noTls?: boolean } = {}) {
     const commands: string[] = []
@@ -54,6 +55,22 @@ describe('mail relay readiness', () => {
         await expect(queueProbe(settings, (async () => Response.json({ error: 'forbidden' }, { status: 403 })) as typeof fetch)).rejects.toThrow('Queue unavailable')
     })
 
+    test('OVH tolerates one refusing MX while retries remain on schedule', async () => {
+        const deferred = (host: string, next_retry = 1200) => ({
+            status: { temp_fail: `Error for ${host}: Connection failed: I/O error: Connection refused (os error 111)` },
+            retry_num: 2, next_retry,
+        })
+        const probe = (recipients: unknown[], site = 'ovh') => queueProbe({ site, url: 'http://mail' },
+            (async (url: string) => Response.json({ data: url.includes('?')
+                ? { total: 1, items: [1] } : { created: 100, recipients } })) as typeof fetch, () => 1000)
+        const one = deferred('mx.example')
+        expect(await probe([one, one])).toBe(true)
+        await expect(probe([one], 'inspur')).rejects.toThrow('Delivery backlog')
+        await expect(probe([one, deferred('other.example')])).rejects.toThrow('Multiple destinations')
+        await expect(probe([deferred('mx.example', 699)])).rejects.toThrow('Delivery backlog')
+        await expect(probe([one, { status: 'scheduled' }])).rejects.toThrow('Delivery backlog')
+    })
+
     test('queue probe preserves Stalwart 64-bit message IDs', async () => {
         const id = '252198466772796198'
         const paths: string[] = []
@@ -81,11 +98,34 @@ describe('mail relay readiness', () => {
     })
 
     test('a peer closing an SMTP socket rejects the probe and does not stall its poll loop', async () => {
+        // Exercise the real response parser and close listener without binding a port.
+        const socket = Object.assign(new Duplex({
+            read() {},
+            write(_chunk, _encoding, done) {
+                done()
+                queueMicrotask(() => this.destroy())
+            },
+        }), { setTimeout() {} })
+        const factory = async () => {
+            const smtp = new SmtpConnection(socket)
+            socket.push('220 ready\r\n')
+            expect((await smtp.command()).code).toBe(220)
+            return Object.assign(smtp, { serverName: relay.serverName })
+        }
+        await expect(smtpProbe(relay, false, factory)).rejects.toThrow('SMTP connection closed')
+        expect(socket.destroyed).toBe(true)
+        expect(socket.listenerCount('close')).toBe(0)
+    }, 1000)
+
+    test.if(process.env.RELAY_TCP_TEST === '1')('SMTP peer closes a real loopback connection', async () => {
         const server = createServer(socket => {
             socket.write('220 ready\r\n')
             socket.once('data', () => socket.destroy())
         })
-        await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+        await new Promise<void>((resolve, reject) => {
+            server.once('error', reject)
+            server.listen(0, '127.0.0.1', resolve)
+        })
         const address = server.address()
         if (!address || typeof address === 'string') throw new Error('Local SMTP test server did not bind')
         const started = performance.now()

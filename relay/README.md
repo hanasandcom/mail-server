@@ -37,8 +37,10 @@ Checks run every 30 seconds:
 
 For recipients awaiting their first scheduled attempt, queue age starts at the
 scheduled time because Stalwart delays aggregate reports by up to three hours.
-Failed and retried recipients use message creation time; completed recipients do not
-count as backlog. Readiness cannot establish inbox placement. Outbound logs show
+Completed recipients do not count as backlog. Failed deliveries use creation time
+except when one remote SMTP host refuses connections on OVH. The probe logs a
+warning while retries are on schedule. A retry over five minutes late or refusals
+from multiple hosts fail the check. Readiness cannot establish inbox placement. Outbound logs show
 recipient-server acceptance.
 
 The Hanasand API's `api/scripts/setup-mail-relay-monitoring.ts` idempotently creates exactly two named one-minute health jobs using its existing monitor owner and notification destinations. Existing job preferences are preserved.
@@ -85,3 +87,8 @@ Verify both health URLs against **both gateway IPs** using `curl --resolve api.h
 ### Incoming sender validation
 
 After fetching the pushed revision on Inspur, run `"$HOME/.local/bin/bun" relay/enforce-sender-auth.ts`. This reloads sender authentication without restarting mail or changing routing. Unauthenticated SMTP enforces published DMARC reject policies, including `hanasand.com`; authenticated submission keeps its existing sender ownership checks. Configuration failures restore the previous DMARC settings.
+
+## Relay tests
+
+Run `bun test relay` for the socket-independent suite. Where loopback TCP is allowed,
+run `RELAY_TCP_TEST=1 bun test relay` to include the real SMTP disconnect test.

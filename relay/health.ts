@@ -8,7 +8,7 @@ import { readFile } from 'node:fs/promises'
 export type Checks = Record<string, boolean>
 export let STATE: any = { ok: false, checkedAt: null, checks: {} }
 
-class SmtpConnection {
+export class SmtpConnection {
     socket: any
     buffer = ''
     pending: ((response: { code: number; lines: string[] }) => void) | undefined
@@ -155,17 +155,30 @@ export async function queueProbe(settings: any, request = fetch, now = () => Dat
     if (itemList === undefined || !Array.isArray(queue.items)) throw new Error('Queue unavailable')
     const ids = itemList.trim() ? itemList.split(',').map(item => item.trim()) : []
     if (ids.length !== queue.items.length || ids.some(id => !/^\d+$/.test(id))) throw new Error('Queue unavailable')
+    let refusedHost = ''
     for (const id of ids) {
         const { data: message } = await get(`/api/queue/messages/${id}`)
         const created = epoch(message.created)
         for (const recipient of message.recipients || [{}]) {
             const status = recipient.status
             if (status && typeof status === 'object' && 'completed' in status) continue
+            // A remote MX can refuse delivery while the OVH relay is working.
+            const refusal = settings.site === 'ovh' && typeof status?.temp_fail === 'string'
+                ? /^Error for ([a-z0-9.-]+): Connection failed: (?:I\/O error: )?Connection refused\b/i.exec(status.temp_fail)
+                : null
+            if (refusal && recipient.retry_num > 0 && recipient.next_retry != null) {
+                const host = refusal[1].toLowerCase()
+                if (now() - epoch(recipient.next_retry) > 300) throw new Error('Delivery backlog')
+                if (refusedHost && refusedHost !== host) throw new Error('Multiple destinations refusing delivery')
+                refusedHost = host
+                continue
+            }
             let due = created
             if (status === 'scheduled' && recipient.retry_num === 0 && recipient.next_retry != null) due = Math.max(created, epoch(recipient.next_retry))
             if (now() - due > 300) throw new Error('Delivery backlog')
         }
     }
+    if (refusedHost) console.warn('OVH queue: one destination refused SMTP, retry pending')
     return true
 }
 
@@ -213,7 +226,7 @@ export async function poll(config: any, update = (value: any) => { STATE = value
             }
             const tasks: Record<string, () => Promise<unknown>> = {
                 smtpAuthentication: () => smtpProbe(config.smtp, config.site === 'ovh'),
-                queueHealthy: () => queueProbe(config.queue),
+                queueHealthy: () => queueProbe({ ...config.queue, site: config.site }),
             }
             if (config.site === 'inspur') tasks.relayAuthentication = () => smtpProbe(config.relay, true)
             else {
